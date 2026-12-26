@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 生成合成数据（原始行情不入库）
+        run: python make_sample_data.py
+
+      - name: 跑通四个实验
+        env:
+          MPLBACKEND: Agg
+        run: python run_all.py
+
+      - name: 校验产物是否齐全
+        run: |
+          set -e
+          n_xlsx=$(ls outputs/*.xlsx | wc -l)
+          n_png=$(ls outputs/*.png | wc -l)
+          echo "xlsx=$n_xlsx png=$n_png"
+          test "$n_xlsx" -ge 4
+          test "$n_png" -ge 6
+
+      - name: 留存产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: outputs
+          path: outputs/
